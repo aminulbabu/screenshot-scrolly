@@ -13,12 +13,14 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("Screenshot Scrolly")]
 [assembly: AssemblyDescription("Simple screenshot and scrolling screenshot tool")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 aminulbabu. MIT License.")]
-[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyVersion("0.1.0.0")] // 0.01 -> 0.1, 0.02 -> 0.2, 0.10 -> 0.10
+[assembly: AssemblyInformationalVersion(ScreenshotScrolly.Program.Version)]
 
 namespace ScreenshotScrolly
 {
     static class Program
     {
+        public const string Version = "0.01"; // goes up by 0.01 with every update
         public static Icon AppIcon;
         static NotifyIcon tray;
 
@@ -39,9 +41,11 @@ namespace ScreenshotScrolly
                 AppIcon = MakeIcon();
 
                 using (var capture = new CaptureWindow())
-                using (tray = new NotifyIcon { Icon = AppIcon, Text = "Screenshot Scrolly", Visible = true })
+                using (tray = new NotifyIcon { Icon = AppIcon, Text = "Screenshot Scrolly " + Version, Visible = true })
                 {
                     var menu = new ContextMenuStrip();
+                    menu.Items.Add("Screenshot Scrolly " + Version).Enabled = false;
+                    menu.Items.Add(new ToolStripSeparator());
                     ToolStripItem shot = menu.Items.Add("", null, (s, e) => capture.Start(false, true));
                     ToolStripItem scroll = menu.Items.Add("", null, (s, e) => capture.Start(true, true));
                     menu.Items.Add("Change shortcuts...", null, (s, e) => capture.ChangeKeys());

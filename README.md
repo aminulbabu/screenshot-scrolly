@@ -1,5 +1,7 @@
 # Screenshot Scrolly - Scrolling Screenshot Tool for Windows
 
+[![Latest version](https://img.shields.io/github/v/release/aminulbabu/screenshot-scrolly?label=version)](https://github.com/aminulbabu/screenshot-scrolly/releases/latest)
+
 **Screenshot Scrolly** is a free, open source, lightweight screenshot tool for Windows 10 and 11. Take a normal screenshot or a
 full page scrolling screenshot (long screenshot), point at things with a clear red arrow, and paste it anywhere.
 It is one small portable `.exe` with no installation.
@@ -50,6 +52,10 @@ The file is not code signed. The full source code is in this repository, so you 
 ## Build
 
 See `build.sh`. The joining logic has a test in `test/StitchTest.cs`.
+
+## Versions
+
+Every update raises the version by 0.01. See `CHANGELOG.md` for what changed.
 
 ## License
 
