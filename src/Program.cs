@@ -13,14 +13,14 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("Screenshot Scrolly")]
 [assembly: AssemblyDescription("Simple screenshot and scrolling screenshot tool")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 aminulbabu. MIT License.")]
-[assembly: AssemblyVersion("0.1.0.0")] // 0.01 -> 0.1, 0.02 -> 0.2, 0.10 -> 0.10
+[assembly: AssemblyVersion("0.2.0.0")] // 0.01 -> 0.1, 0.02 -> 0.2, 0.10 -> 0.10
 [assembly: AssemblyInformationalVersion(ScreenshotScrolly.Program.Version)]
 
 namespace ScreenshotScrolly
 {
     static class Program
     {
-        public const string Version = "0.01"; // goes up by 0.01 with every update
+        public const string Version = "0.02"; // goes up by 0.01 with every update
         public static Icon AppIcon;
         static NotifyIcon tray;
 
@@ -110,7 +110,6 @@ namespace ScreenshotScrolly
     sealed class CaptureWindow : NativeWindow, IDisposable
     {
         const int KeyShot = 1, KeyScroll = 2, KeyStop = 3;
-        const int MaxHeight = 40000;
 
         bool busy, stop;
 
@@ -253,8 +252,11 @@ namespace ScreenshotScrolly
                 using (Form label = ShowLabel(area))
                 using (var stitcher = new Stitcher())
                 {
-                    bool lost = await ScrollLoop(stitcher, area);
-                    if (lost) Program.Notify("The page changed too much while scrolling, so the picture may be incomplete.");
+                    stitcher.Add(new Frame(Grab(area)), 0);
+                    var loop = new ScrollLoop(n => Wheel(area, n), () => Settled(area),
+                        () => !area.Contains(Cursor.Position), () => stop);
+                    string warning = await loop.Run(stitcher, area.Height);
+                    if (warning != null) Program.Notify(warning);
                     return stitcher.Finish();
                 }
             }
@@ -265,35 +267,12 @@ namespace ScreenshotScrolly
             }
         }
 
-        // Returns true when it had to give up before the end of the page.
-        async Task<bool> ScrollLoop(Stitcher stitcher, Rectangle area)
+        static async Task Wheel(Rectangle area, int notches)
         {
-            stitcher.Add(new Frame(Grab(area)), 0);
-            int notches = 1, perNotch = 0, failures = 0;
-            while (!stop && stitcher.TotalHeight < MaxHeight)
-            {
-                for (int i = 0; i < 60 && Native.ModifierDown(); i++) await Task.Delay(30);
-                // Above the middle: new rows are taken from below, so hover effects stay out of the picture.
-                Cursor.Position = new Point(area.X + area.Width / 2, area.Y + area.Height / 3);
-                Native.WheelDown(notches);
-
-                StitchResult result = stitcher.Add(await Settled(area), notches * perNotch);
-                if (result != StitchResult.Moved)
-                {
-                    await Task.Delay(600); // slow page or content still loading
-                    result = stitcher.Add(await Settled(area), notches * perNotch);
-                }
-                if (result == StitchResult.Lost) return true;
-                if (result == StitchResult.Still)
-                {
-                    if (++failures == 2) return false; // end of the page
-                    continue;
-                }
-                failures = 0;
-                perNotch = Math.Max(perNotch, stitcher.LastShift / notches);
-                notches = Math.Max(1, Math.Min(Math.Min(6, notches * 2), area.Height * 45 / 100 / Math.Max(1, perNotch)));
-            }
-            return false;
+            for (int i = 0; i < 60 && Native.ModifierDown(); i++) await Task.Delay(30);
+            // Above the middle: new rows are taken from below, so hover effects stay out of the picture.
+            Cursor.Position = new Point(area.X + area.Width / 2, area.Y + area.Height / 3);
+            Native.WheelDown(notches);
         }
 
         // Smooth scrolling takes a moment: wait until two captures in a row are equal.

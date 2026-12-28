@@ -2,6 +2,13 @@
 
 Every update raises the version by 0.01 (0.01, 0.02, 0.03 ...). The newest version is at the top.
 
+## 0.02 - 2026-12-29
+
+- A very long page (more than 40000 pixels) no longer stops without a message
+- Missing rows after a sudden large jump of the page now give a warning
+- If the mouse leaves the page while scrolling, it tries again and shows a warning at the end
+- Faster scrolling in Chrome
+
 ## 0.01 - 2026-12-29
 
 First public version.
