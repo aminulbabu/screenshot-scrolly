@@ -47,6 +47,7 @@ The file is not code signed. The full source code is in this repository, so you 
 ## Limits
 
 - Pages with a lot of video or animation may stop a scrolling screenshot early.
+- Side menus that stay in place are repeated in a scrolling screenshot.
 - Arrows are saved into the same picture file; no copy without arrows is kept.
 
 ## Build

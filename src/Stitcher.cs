@@ -145,16 +145,20 @@ namespace ScreenshotScrolly
 
             int best = 0, bestScore = 0;
             int max = h * 9 / 10;
+            bool accident = false;
             for (int d = 1; d <= max; d++)
             {
                 int hit, seen;
                 Compare(a, b, rows, cols, d, out hit, out seen);
-                if (d == expected && hit >= 40 && hit * 10 >= seen * 9) return d; // settles repeating content
                 int score = hit * 2 - seen;
+                if (score < 20) continue;
+                // A real match has much more in common; a few equal rows can also meet by accident after a jump.
+                if (hit * 8 < changed || score * 25 < changed) { accident = true; continue; }
+                if (d == expected && hit >= 40 && hit * 10 >= seen * 9) return d; // settles repeating content
                 if (score > bestScore) { bestScore = score; best = d; }
             }
-            if (best > 0 && bestScore >= 20) return best;
-            return changed * 2 < total ? 0 : -1; // small change = only an animation moved
+            if (best > 0) return best;
+            return !accident && changed * 5 < total ? 0 : -1; // small change = only an animation moved
         }
 
         static void Compare(Frame a, Frame b, List<int> rows, List<int> cols, int d, out int hit, out int seen)
