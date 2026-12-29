@@ -175,6 +175,10 @@ namespace ScreenshotScrolly
                 p => p.Complete && p.Warning == null);
             Check("small area with footer", new FakePage(4000, false, 10) { Header = true, Footer = 50, Height = 300, Step = 100 },
                 p => p.Complete && p.Warning == null);
+            Check("small area with side menu", new FakePage(4000, false, 12) { Header = true, Menu = true, Height = 300, Step = 150 },
+                p => p.Complete && p.Warning == null);
+            Check("nearly nothing visible", new FakePage(3000, true, 402) { Menu = true, Footer = 50, Height = 200, Step = 125 },
+                p => p.RowsAreRight() && (p.Complete || p.Warning != null));
             // Header and footer cover some rows in every frame, so they can never be captured.
             Check("rows that are never visible", new FakePage(4000, false, 11) { Header = true, Footer = 100, Height = 300, Step = 150 },
                 p => Has(p.Warning, "incomplete"));
