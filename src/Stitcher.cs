@@ -86,8 +86,16 @@ namespace ScreenshotScrolly
                 return shift == 0 ? StitchResult.Still : StitchResult.Lost;
             }
 
-            int bottom = next.Height - FixedBottom(last, next, shift);
-            if (strips.Count == 0) Fill(last, bottom);
+            int hidden = FixedTop(last, next, shift);
+            int bottom = next.Height - FixedBottom(last, next, shift, hidden);
+            // Rows of the last frame above "gone" are not visible in the next one: scrolled out or under a sticky header.
+            int gone = shift + hidden, filled = strips.Count == 0 ? bottom : end - position;
+            if (filled < gone)
+            {
+                if (bottom < gone && !OnlyScrolled(last, next, gone, shift)) { next.Dispose(); return StitchResult.Lost; }
+                Fill(last, gone);
+            }
+            else if (strips.Count == 0) Fill(last, bottom);
             position += shift;
             Fill(next, bottom);
             last.Dispose();
@@ -145,11 +153,13 @@ namespace ScreenshotScrolly
 
             int best = 0, bestScore = 0;
             int max = h * 9 / 10;
+            int footer = h; // rows from here on stay in place, so scrolled rows cannot be found there
+            while (footer > 0 && RowSame(a, b, footer - 1)) footer--;
             bool accident = false;
             for (int d = 1; d <= max; d++)
             {
                 int hit, seen;
-                Compare(a, b, rows, cols, d, out hit, out seen);
+                Compare(a, b, rows, cols, d, footer, out hit, out seen);
                 int score = hit * 2 - seen;
                 if (score < 20) continue;
                 // In a real match nearly everything is equal. After a jump about half can be equal by accident.
@@ -161,10 +171,10 @@ namespace ScreenshotScrolly
             return !accident && changed * 5 < total ? 0 : -1; // small change = only an animation moved
         }
 
-        static void Compare(Frame a, Frame b, List<int> rows, List<int> cols, int d, out int hit, out int seen)
+        static void Compare(Frame a, Frame b, List<int> rows, List<int> cols, int d, int footer, out int hit, out int seen)
         {
             hit = 0; seen = 0;
-            int limit = a.Height - d;
+            int limit = footer - d;
             for (int k = 0; k < rows.Count && rows[k] < limit; k++)
             {
                 uint v = b.Hash[rows[k] * Cols + cols[k]];
@@ -177,16 +187,64 @@ namespace ScreenshotScrolly
         static int Weight(uint hash) { return (hash & 1) == 1 ? 1 : 4; }
 
         // Height of the bottom part that stays in place (sticky footer, chat bubble), so it is only drawn once.
-        static int FixedBottom(Frame a, Frame b, int shift)
+        static int FixedBottom(Frame a, Frame b, int shift, int hidden)
         {
             int h = a.Height, limit = h * 65 / 100;
             int top = h;
             while (top > limit && RowSame(a, b, top - 1)) top--;
             if (!HasFixedDetail(a, b, limit, shift) && !HasFixedDetail(a, b, limit - 1, shift)) // otherwise it is a side menu
-                for (int y = limit + 1; y < top; y++)
+                for (int y = Math.Max(limit + 1, shift + hidden); y < top; y++) // above this nothing can be compared
                     if (HasFixedDetail(a, b, y, shift)) { top = y; break; }
             while (top > limit && RowSame(a, b, top - 1)) top--;
             return h - top;
+        }
+
+        // Height of the top part that stays in place (sticky header).
+        static int FixedTop(Frame a, Frame b, int shift)
+        {
+            bool[] menu = MenuColumns(a, b);
+            int top = 0;
+            for (int y = 0; y < a.Height - shift && RowSame(a, b, y); y++)
+                if (!RowScrolled(a, b, y + shift, shift, menu)) top = y + 1;
+            return top;
+        }
+
+        // True when the rows of a from "from" down are found again in b, so no footer covers them.
+        static bool OnlyScrolled(Frame a, Frame b, int from, int shift)
+        {
+            bool[] menu = MenuColumns(a, b);
+            for (int y = from; y < a.Height; y++)
+            {
+                if (!RowScrolled(a, b, y, shift, menu)) return false;
+                for (int c = 0; c < Cols; c++)
+                    if (!menu[c] && Weight(a.Hash[y * Cols + c]) > 1 && a.Hash[y * Cols + c] != b.Hash[y * Cols + c]) return true;
+            }
+            return from < a.Height;
+        }
+
+        static bool RowScrolled(Frame a, Frame b, int y, int shift, bool[] menu)
+        {
+            for (int c = 0; c < Cols; c++)
+                if (!menu[c] && a.Hash[y * Cols + c] != b.Hash[(y - shift) * Cols + c]) return false;
+            return true;
+        }
+
+        // Columns of a side menu: they have details in the middle of the area, and nothing moves there.
+        static bool[] MenuColumns(Frame a, Frame b)
+        {
+            var menu = new bool[Cols];
+            for (int c = 0; c < Cols; c++)
+            {
+                bool same = true;
+                for (int y = a.Height / 3; y < a.Height * 65 / 100 && same; y++)
+                {
+                    uint v = b.Hash[y * Cols + c];
+                    same = a.Hash[y * Cols + c] == v;
+                    if (Weight(v) > 1) menu[c] = true;
+                }
+                menu[c] &= same;
+            }
+            return menu;
         }
 
         static bool RowSame(Frame a, Frame b, int y)

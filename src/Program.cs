@@ -13,14 +13,14 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("Screenshot Scrolly")]
 [assembly: AssemblyDescription("Simple screenshot and scrolling screenshot tool")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 aminulbabu. MIT License.")]
-[assembly: AssemblyVersion("0.2.0.0")] // 0.01 -> 0.1, 0.02 -> 0.2, 0.10 -> 0.10
+[assembly: AssemblyVersion("0.3.0.0")] // 0.01 -> 0.1, 0.02 -> 0.2, 0.10 -> 0.10
 [assembly: AssemblyInformationalVersion(ScreenshotScrolly.Program.Version)]
 
 namespace ScreenshotScrolly
 {
     static class Program
     {
-        public const string Version = "0.02"; // goes up by 0.01 with every update
+        public const string Version = "0.03"; // goes up by 0.01 with every update
         public static Icon AppIcon;
         static NotifyIcon tray;
 
