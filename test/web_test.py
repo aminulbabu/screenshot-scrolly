@@ -15,12 +15,15 @@ def lines(n): return "".join(f"<p>Line {i} - {rnd.randrange(10**8)} lorem ipsum 
 def color(): return f"rgb({rnd.randrange(256)},{rnd.randrange(256)},{rnd.randrange(256)})"
 MENU = "<nav>" + "".join(f"<div>Menu item {i}</div>" for i in range(40)) + "</nav>"
 PHOTOS = "".join(f"<div style='width:800px;height:420px;background:linear-gradient(135deg,{color()},{color()})'></div><p>Photo {i}</p>" for i in range(9))
+FIXED = """<style>body{color:#fff;background:#1c2733} body::before{content:'';position:fixed;inset:0;z-index:-1;
+background:radial-gradient(circle at 40% 10%,#1f6070,transparent 45%),radial-gradient(circle at 85% 40%,#4a2350,transparent 40%),#1c2733}</style>"""
 PAGES = {
     "long": lines(110),
     "sticky_menu": "<header>STICKY MENU</header>" + lines(110),
     "side_menu": MENU + lines(110),
     "photos": PHOTOS,
     "bottom_scrollbar": MENU + lines(110),
+    "fixed_background": FIXED + lines(110),
 }
 CSS = """<style>body{font:16px Segoe UI;margin:0 0 0 220px} p{margin:14px 0}
 header{position:sticky;top:0;height:60px;background:#124;color:#fff}

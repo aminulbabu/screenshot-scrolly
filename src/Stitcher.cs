@@ -59,6 +59,124 @@ namespace ScreenshotScrolly
         }
 
         public void Dispose() { Image.Dispose(); }
+
+        public const int EdgeMargin = IgnoredRight;
+    }
+
+    /// <summary>
+    /// Finds the shift from the outlines of text and pictures only. Needed for pages with a background that stays in place
+    /// behind the content: every pixel changes a little while scrolling there, so equal blocks are never found.
+    /// </summary>
+    sealed class Outline
+    {
+        const int Contrast = 14, MinEdges = 300, MinStatic = 6;
+
+        readonly ulong[] bits; // one bit per pixel: the brightness changes sharply here
+        readonly int words, height;
+
+        public Outline(Bitmap image)
+        {
+            height = image.Height;
+            int width = image.Width - (image.Width > Frame.EdgeMargin * 4 ? Frame.EdgeMargin : 0);
+            words = (width + 63) / 64;
+            bits = new ulong[height * words];
+            BitmapData data = image.LockBits(new Rectangle(0, 0, image.Width, height), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            byte[] row = new byte[image.Width * 3];
+            try
+            {
+                for (int y = 0; y < height; y++)
+                {
+                    Marshal.Copy(new IntPtr(data.Scan0.ToInt64() + (long)y * data.Stride), row, 0, row.Length);
+                    int before = row[0] + 2 * row[1] + row[2];
+                    for (int x = 1; x < width; x++)
+                    {
+                        int light = row[x * 3] + 2 * row[x * 3 + 1] + row[x * 3 + 2];
+                        if (Math.Abs(light - before) > Contrast * 4) bits[y * words + x / 64] |= 1UL << (x % 64);
+                        before = light;
+                    }
+                }
+            }
+            finally { image.UnlockBits(data); }
+        }
+
+        /// <summary>Returns the shift in pixels, or 0 when there is no clear one.</summary>
+        public static int FindShift(Outline a, Outline b)
+        {
+            int h = a.height, words = a.words, max = h * 7 / 10;
+            // What did not move (sticky header, side menu, vertical lines) cannot tell the shift.
+            var from = new ulong[a.bits.Length];
+            var to = new ulong[a.bits.Length];
+            var fromRow = new int[h + 1]; // edges above every row
+            var toRow = new int[h + 1];
+            for (int y = 0; y < h; y++)
+            {
+                int m = 0, n = 0;
+                for (int i = y * words; i < (y + 1) * words; i++)
+                {
+                    ulong same = a.bits[i] & b.bits[i];
+                    m += Count(from[i] = a.bits[i] & ~same);
+                    n += Count(to[i] = b.bits[i] & ~same);
+                }
+                fromRow[y + 1] = fromRow[y] + m;
+                toRow[y + 1] = toRow[y] + n;
+            }
+
+            int all = 0;
+            foreach (ulong v in b.bits) all += Count(v);
+            if (toRow[h] * 3 < all) return 0; // most of it stays in place: only an animation moved
+
+            int best = 0;
+            double bestScore = 0;
+            var scores = new double[max + 1];
+            for (int d = 1; d <= max; d++)
+            {
+                int seen = fromRow[h] - fromRow[d] + toRow[h - d];
+                if (seen < MinEdges * 2) continue;
+                int hit = 0;
+                for (int i = 0, k = d * words; k < from.Length; i++, k++)
+                    if (to[i] != 0) hit += Count(from[k] & to[i]);
+                scores[d] = 2.0 * hit / seen;
+                if (scores[d] > bestScore) { bestScore = scores[d]; best = d; }
+            }
+            if (bestScore < 0.5) return 0;
+            for (int d = 1; d <= max; d++) // repeating content fits at more than one place
+                if (Math.Abs(d - best) > 2 && scores[d] > bestScore * 0.85) return 0;
+            return best;
+        }
+
+        /// <summary>Height of a part at the bottom that stays in place, such as a sticky footer or a chat bubble.</summary>
+        public static int FixedBottom(Outline a, Outline b, int shift)
+        {
+            int h = a.height, limit = h * 65 / 100;
+            if (HasFixed(a, b, limit - 40, limit, shift, MinStatic)) return 0; // a side menu reaches further up
+            for (int y = limit; y < h; y++)
+                if (HasFixed(a, b, y, y + 1, shift, MinStatic))
+                {
+                    while (y > limit && HasFixed(a, b, y - 1, y, shift, 1)) y--; // up to the top of its border
+                    return h - y;
+                }
+            return 0;
+        }
+
+        static bool HasFixed(Outline a, Outline b, int from, int to, int shift, int edges)
+        {
+            for (int y = Math.Max(from, shift); y < to; y++)
+                for (int c = 0; c < a.words; c++)
+                {
+                    ulong v = b.bits[y * a.words + c];
+                    // A vertical line looks the same at every row, so it does not count as fixed.
+                    if (a.bits[y * a.words + c] == v && b.bits[(y - shift) * a.words + c] != v && Count(v) >= edges) return true;
+                }
+            return false;
+        }
+
+        static int Count(ulong v)
+        {
+            if (v == 0) return 0;
+            v -= (v >> 1) & 0x5555555555555555UL;
+            v = (v & 0x3333333333333333UL) + ((v >> 2) & 0x3333333333333333UL);
+            return (int)((((v + (v >> 4)) & 0x0F0F0F0F0F0F0F0FUL) * 0x0101010101010101UL) >> 56);
+        }
     }
 
     /// <summary>Joins overlapping frames of a scrolling area into one tall picture.</summary>
@@ -82,6 +200,9 @@ namespace ScreenshotScrolly
             int shift = FindShift(last, next, expected);
             if (shift <= 0)
             {
+                Outline a = new Outline(last.Image), b = new Outline(next.Image);
+                int moved = Outline.FindShift(a, b);
+                if (moved > 0 && Join(next, moved, next.Height - Outline.FixedBottom(a, b, moved))) return StitchResult.Moved;
                 next.Dispose();
                 return shift == 0 ? StitchResult.Still : StitchResult.Lost;
             }
@@ -96,12 +217,51 @@ namespace ScreenshotScrolly
                 Fill(last, gone);
             }
             else if (strips.Count == 0) Fill(last, bottom);
+            Append(next, shift, bottom);
+            return StitchResult.Moved;
+        }
+
+        // For a shift found by outline. The rows above "bottom" are complete in both frames.
+        bool Join(Frame next, int shift, int bottom)
+        {
+            if (strips.Count == 0) Fill(last, bottom);
+            if (end - position < shift) return false;
+            Blend(next, end - position - shift);
+            Append(next, shift, bottom);
+            return true;
+        }
+
+        // Fades the last rows of the canvas into the next frame, so the background has no hard line at every step.
+        void Blend(Frame next, int bottom)
+        {
+            Bitmap strip = strips[strips.Count - 1];
+            int rows = Math.Min(Math.Min(200, strip.Height), bottom - next.Height / 5); // the top of the frame may hold a header
+            if (rows < 2) return;
+            var part = new Rectangle(0, 0, strip.Width, rows);
+            part.Y = strip.Height - rows;
+            BitmapData to = strip.LockBits(part, ImageLockMode.ReadWrite, PixelFormat.Format24bppRgb);
+            part.Y = bottom - rows;
+            BitmapData from = next.Image.LockBits(part, ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            byte[] x = new byte[strip.Width * 3], y = new byte[x.Length];
+            for (int i = 0; i < rows; i++)
+            {
+                var target = new IntPtr(to.Scan0.ToInt64() + (long)i * to.Stride);
+                Marshal.Copy(target, x, 0, x.Length);
+                Marshal.Copy(new IntPtr(from.Scan0.ToInt64() + (long)i * from.Stride), y, 0, y.Length);
+                for (int k = 0; k < x.Length; k++) x[k] = (byte)((x[k] * (rows - i) + y[k] * i) / rows);
+                Marshal.Copy(x, 0, target, x.Length);
+            }
+            strip.UnlockBits(to);
+            next.Image.UnlockBits(from);
+        }
+
+        void Append(Frame next, int shift, int bottom)
+        {
             position += shift;
             Fill(next, bottom);
             last.Dispose();
             last = next;
             LastShift = shift;
-            return StitchResult.Moved;
         }
 
         public Bitmap Finish()

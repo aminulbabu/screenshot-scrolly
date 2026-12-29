@@ -93,13 +93,16 @@ namespace ScreenshotScrolly
             }
             if (dragging) return;
 
-            Rectangle main = Screen.PrimaryScreen.Bounds;
-            using (var font = new Font("Segoe UI", 12))
+            using (var font = new Font("Segoe UI", 16))
             {
                 SizeF s = e.Graphics.MeasureString(hint, font);
-                var box = new RectangleF(main.X - origin.X + (main.Width - s.Width) / 2 - 14, main.Y - origin.Y + 30, s.Width + 28, s.Height + 14);
-                e.Graphics.FillRectangle(Brushes.Black, box);
-                e.Graphics.DrawString(hint, font, Brushes.White, box.X + 14, box.Y + 7);
+                foreach (Screen monitor in Screen.AllScreens)
+                {
+                    Rectangle r = monitor.Bounds;
+                    var box = new RectangleF(r.X - origin.X + (r.Width - s.Width) / 2 - 18, r.Y - origin.Y + 40, s.Width + 36, s.Height + 20);
+                    e.Graphics.FillRectangle(Brushes.Black, box);
+                    e.Graphics.DrawString(hint, font, Brushes.White, box.X + 18, box.Y + 10);
+                }
             }
         }
 

@@ -2,6 +2,11 @@
 
 Every update raises the version by 0.01 (0.01, 0.02, 0.03 ...). The newest version is at the top.
 
+## 0.04 - 2026-12-29
+
+- Scrolling screenshots now work on pages where the background stays in place behind the content
+- The help text of the selection screen is larger and shown on every monitor
+
 ## 0.03 - 2026-12-29
 
 - Small areas (about 200 to 300 pixels high) no longer get wrong rows in a scrolling screenshot
