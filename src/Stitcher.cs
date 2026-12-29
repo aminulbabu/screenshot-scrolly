@@ -163,7 +163,8 @@ namespace ScreenshotScrolly
                 int score = hit * 2 - seen;
                 if (score < 20) continue;
                 // In a real match nearly everything is equal. After a jump about half can be equal by accident.
-                if (hit * 8 < changed || hit * 5 < seen * 3) { accident = true; continue; }
+                // With little to compare, as in a small area, a few equal text lines are enough for that, so be stricter.
+                if (hit * 8 < changed || hit * 10 < seen * (seen < 1200 ? 9 : 6)) { accident = true; continue; }
                 if (d == expected && hit >= 40 && hit * 10 >= seen * 9) return d; // settles repeating content
                 if (score > bestScore) { bestScore = score; best = d; }
             }
