@@ -8,6 +8,8 @@ It is one small portable `.exe` with no installation.
 
 [![Download for Windows](https://img.shields.io/badge/Download-for%20Windows-d92d20?style=for-the-badge)](https://github.com/aminulbabu/screenshot-scrolly/releases/latest/download/ScreenshotScrolly.exe)
 
+![Screenshot Scrolly takes a scrolling screenshot of a long page and adds a red arrow](docs/demo.gif)
+
 ## Features
 
 - **Scrolling screenshot:** scrolls a web page or window by itself and joins everything into one long picture
