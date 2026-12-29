@@ -113,7 +113,12 @@ namespace ScreenshotScrolly
                 bool ok = false;
                 try { ok = good(page.Run()); }
                 catch (Exception ex) { error = " error=" + ex.Message; }
-                if (!ok) failures++;
+                if (!ok)
+                {
+                    failures++;
+                    System.IO.Directory.CreateDirectory("test-results");
+                    if (page.Picture != null) page.Picture.Save("test-results/loop_" + name.Replace(' ', '_') + ".png");
+                }
                 Console.WriteLine((ok ? "PASS " : "FAIL ") + name + "  height=" + (page.Picture == null ? 0 : page.Picture.Height)
                     + " of " + page.Page.Height + " steps=" + page.Steps + " warning=" + (page.Warning ?? "none") + error);
             }
