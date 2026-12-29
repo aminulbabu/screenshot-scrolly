@@ -25,7 +25,7 @@ namespace ScreenshotScrolly { static class T {
       if(r!=StitchResult.Moved){ res+=" end="+r; break; } moves++;
       per=Math.Max(per,st.LastShift/n); n=Math.Max(1,Math.Min(Math.Min(6,n*2),H*45/100/per)); }
     var o=st.Finish(); int diff=0; if(o.Height==PH) for(int y=70;y<PH-(foot||bubble?100:0);y++) for(int x=120;x<W-20;x+=3){ if(anim&&x>=590&&x<720) continue; if(o.GetPixel(x,y)!=page.GetPixel(x,y)){diff++;break;} }
-    bool ok=o.Height==PH&&diff==0&&res==" end=Still"; if(!ok)bad++; Console.WriteLine((ok?"PASS ":"FAIL ")+name+" height="+o.Height+" badrows="+diff+" moves="+moves+res); o.Save("/tmp/st_"+name+".png"); }
+    bool ok=o.Height==PH&&diff==0&&res==" end=Still"; if(!ok)bad++; Console.WriteLine((ok?"PASS ":"FAIL ")+name+" height="+o.Height+" badrows="+diff+" moves="+moves+res); if(!ok){ System.IO.Directory.CreateDirectory("test-results"); o.Save("test-results/stitch_"+name+".png"); } }
   static int Main(){ var sw=System.Diagnostics.Stopwatch.StartNew();
     Run("plain",0,700,false,false,false,false,false); Run("header",0,700,true,false,false,false,false); Run("footer",0,700,true,true,false,false,false);
     Run("sidebar",0,700,true,false,true,false,false); Run("bubble",0,700,true,false,false,true,false); Run("side_bubble",0,700,true,false,true,true,false); Run("animation",0,700,true,false,false,false,true);
