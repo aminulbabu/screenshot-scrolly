@@ -15,7 +15,8 @@ namespace ScreenshotScrolly
 
         public readonly Bitmap Page;
         public int Height = 700, Step = 100, Limit = 40000;
-        public bool Header;
+        public bool Header, Menu;
+        public int Footer;                           // height of a footer that stays in place
         public int FirstNotch;                       // size of the very first notch, 0 = same as the others
         public int SmallStep = -1;                   // this step moves only 20 px per notch
         public int AwayFrom = -1, AwaySteps;         // the mouse is outside during these steps
@@ -67,8 +68,21 @@ namespace ScreenshotScrolly
         Frame View()
         {
             Bitmap view = Page.Clone(new Rectangle(0, position, Width, Height), PixelFormat.Format24bppRgb);
-            if (Header)
-                using (Graphics g = Graphics.FromImage(view)) g.FillRectangle(Brushes.Navy, 0, 0, Width, 60);
+            using (Graphics g = Graphics.FromImage(view))
+            using (var font = new Font(FontFamily.GenericSansSerif, 11))
+            {
+                if (Menu)
+                {
+                    g.FillRectangle(Brushes.Gainsboro, 0, 0, 110, Height);
+                    for (int y = 5; y < Height; y += 30) g.DrawString("menu " + y, font, Brushes.Black, 5, y);
+                }
+                if (Header) g.FillRectangle(Brushes.Navy, 0, 0, Width, 60);
+                if (Footer > 0)
+                {
+                    g.FillRectangle(Brushes.DarkGreen, 0, Height - Footer, Width, Footer);
+                    g.DrawString("FOOTER", font, Brushes.White, 200, Height - Footer + 10);
+                }
+            }
             return new Frame(view);
         }
 
@@ -90,8 +104,8 @@ namespace ScreenshotScrolly
         public bool RowsAreRight()
         {
             if (Picture.Height > Page.Height) return false;
-            for (int y = Header ? 60 : 0; y < Picture.Height; y++)
-                for (int x = 0; x < Width; x += 3)
+            for (int y = Header ? 60 : 0; y < Picture.Height - Footer; y++)
+                for (int x = Menu ? 111 : 0; x < Width; x += 3)
                     if (Picture.GetPixel(x, y) != Page.GetPixel(x, y)) return false;
             return true;
         }
@@ -155,6 +169,15 @@ namespace ScreenshotScrolly
                 p => p.RowsAreRight() && Has(p.Warning, "incomplete"));
             Check("too little overlap in a small area", new FakePage(4000, true, 325) { Header = true, Height = 200, Step = 125 },
                 p => p.RowsAreRight() && Has(p.Warning, "incomplete"));
+            Check("small area with header", new FakePage(4000, false, 450) { Header = true, Height = 300, Step = 150 },
+                p => p.Complete && p.Warning == null);
+            Check("very small area", new FakePage(4000, false, 350) { Height = 200, Step = 150 },
+                p => p.Complete && p.Warning == null);
+            Check("small area with footer", new FakePage(4000, false, 10) { Header = true, Footer = 50, Height = 300, Step = 100 },
+                p => p.Complete && p.Warning == null);
+            // Header and footer cover some rows in every frame, so they can never be captured.
+            Check("rows that are never visible", new FakePage(4000, false, 11) { Header = true, Footer = 100, Height = 300, Step = 150 },
+                p => Has(p.Warning, "incomplete"));
             Console.WriteLine("failures " + failures);
             return failures;
         }
