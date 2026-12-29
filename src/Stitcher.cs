@@ -152,8 +152,8 @@ namespace ScreenshotScrolly
                 Compare(a, b, rows, cols, d, out hit, out seen);
                 int score = hit * 2 - seen;
                 if (score < 20) continue;
-                // A real match has much more in common; a few equal rows can also meet by accident after a jump.
-                if (hit * 8 < changed || score * 25 < changed) { accident = true; continue; }
+                // In a real match nearly everything is equal. After a jump about half can be equal by accident.
+                if (hit * 8 < changed || hit * 5 < seen * 3) { accident = true; continue; }
                 if (d == expected && hit >= 40 && hit * 10 >= seen * 9) return d; // settles repeating content
                 if (score > bestScore) { bestScore = score; best = d; }
             }
