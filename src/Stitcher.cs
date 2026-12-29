@@ -19,6 +19,10 @@ namespace ScreenshotScrolly
         public readonly int Height;
         public readonly uint[] Hash; // [row * Cols + col]; lowest bit is 1 when the block is one flat colour
 
+        Outline outline;
+
+        public Outline Outline { get { return outline ?? (outline = new Outline(Image)); } }
+
         public Frame(Bitmap image)
         {
             Image = image;
@@ -64,12 +68,12 @@ namespace ScreenshotScrolly
     }
 
     /// <summary>
-    /// Finds the shift from the outlines of text and pictures only. Needed for pages with a background that stays in place
-    /// behind the content: every pixel changes a little while scrolling there, so equal blocks are never found.
+    /// Finds the shift from the outlines of text and pictures only, so changes of the background do not matter:
+    /// a background that stays in place behind the content, or a row that changes its colour under the mouse.
     /// </summary>
     sealed class Outline
     {
-        const int Contrast = 14, MinEdges = 300, MinStatic = 6;
+        const int Contrast = 14, MinEdges = 300, MinRows = 150, MinStatic = 6;
 
         readonly ulong[] bits; // one bit per pixel: the brightness changes sharply here
         readonly int words, height;
@@ -103,7 +107,10 @@ namespace ScreenshotScrolly
         public static int FindShift(Outline a, Outline b)
         {
             int h = a.height, words = a.words, max = h * 7 / 10;
-            // What did not move (sticky header, side menu, vertical lines) cannot tell the shift.
+            int top = 0; // height of a sticky header: it covers content, so nothing can be compared there
+            while (top < h / 2 && RowSame(a, b, top)) top++;
+            if (h - top < MinRows * 2) return 0; // a small area shows too few lines to be sure
+            // What did not move (side menu, vertical lines) cannot tell the shift.
             var from = new ulong[a.bits.Length];
             var to = new ulong[a.bits.Length];
             var fromRow = new int[h + 1]; // edges above every row
@@ -111,11 +118,11 @@ namespace ScreenshotScrolly
             for (int y = 0; y < h; y++)
             {
                 int m = 0, n = 0;
-                for (int i = y * words; i < (y + 1) * words; i++)
+                for (int i = y * words; y >= top && i < (y + 1) * words; i++)
                 {
-                    ulong same = a.bits[i] & b.bits[i];
-                    m += Count(from[i] = a.bits[i] & ~same);
-                    n += Count(to[i] = b.bits[i] & ~same);
+                    if (a.bits[i] == b.bits[i]) continue;
+                    m += Count(from[i] = a.bits[i]);
+                    n += Count(to[i] = b.bits[i]);
                 }
                 fromRow[y + 1] = fromRow[y] + m;
                 toRow[y + 1] = toRow[y] + n;
@@ -127,11 +134,12 @@ namespace ScreenshotScrolly
 
             int best = 0;
             double bestScore = 0;
-            var scores = new double[max + 1];
+            var scores = new double[h];
+            max = Math.Min(max, h - top - MinRows); // a few equal text lines are not enough
             for (int d = 1; d <= max; d++)
             {
-                int seen = fromRow[h] - fromRow[d] + toRow[h - d];
-                if (seen < MinEdges * 2) continue;
+                int seen = fromRow[h] - fromRow[Math.Min(h, top + d)] + toRow[h - d];
+                if (seen < MinEdges * 2 || seen * 4 < fromRow[h] + toRow[h]) continue; // too little to compare
                 int hit = 0;
                 for (int i = 0, k = d * words; k < from.Length; i++, k++)
                     if (to[i] != 0) hit += Count(from[k] & to[i]);
@@ -140,7 +148,7 @@ namespace ScreenshotScrolly
             }
             if (bestScore < 0.5) return 0;
             for (int d = 1; d <= max; d++) // repeating content fits at more than one place
-                if (Math.Abs(d - best) > 2 && scores[d] > bestScore * 0.85) return 0;
+                if (Math.Abs(d - best) > 2 && scores[d] > bestScore * 0.85 && 1 - scores[d] < (1 - bestScore) * 2 + 0.01) return 0;
             return best;
         }
 
@@ -156,6 +164,13 @@ namespace ScreenshotScrolly
                     return h - y;
                 }
             return 0;
+        }
+
+        static bool RowSame(Outline a, Outline b, int y)
+        {
+            for (int i = y * a.words; i < (y + 1) * a.words; i++)
+                if (a.bits[i] != b.bits[i]) return false;
+            return true;
         }
 
         static bool HasFixed(Outline a, Outline b, int from, int to, int shift, int edges)
@@ -198,11 +213,11 @@ namespace ScreenshotScrolly
             if (last == null) { last = next; return StitchResult.First; }
 
             int shift = FindShift(last, next, expected);
+            int moved = last.SameAs(next) ? 0 : Outline.FindShift(last.Outline, next.Outline);
+            if (shift > 0 && moved > 0) shift = moved; // in a list with similar rows the blocks can fit better at a wrong place
             if (shift <= 0)
             {
-                Outline a = new Outline(last.Image), b = new Outline(next.Image);
-                int moved = Outline.FindShift(a, b);
-                if (moved > 0 && Join(next, moved, next.Height - Outline.FixedBottom(a, b, moved))) return StitchResult.Moved;
+                if (moved > 0 && Join(next, moved, next.Height - Outline.FixedBottom(last.Outline, next.Outline, moved))) return StitchResult.Moved;
                 next.Dispose();
                 return shift == 0 ? StitchResult.Still : StitchResult.Lost;
             }

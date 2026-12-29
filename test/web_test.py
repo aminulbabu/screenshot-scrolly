@@ -17,6 +17,9 @@ MENU = "<nav>" + "".join(f"<div>Menu item {i}</div>" for i in range(40)) + "</na
 PHOTOS = "".join(f"<div style='width:800px;height:420px;background:linear-gradient(135deg,{color()},{color()})'></div><p>Photo {i}</p>" for i in range(9))
 FIXED = """<style>body{color:#fff;background:#1c2733} body::before{content:'';position:fixed;inset:0;z-index:-1;
 background:radial-gradient(circle at 40% 10%,#1f6070,transparent 45%),radial-gradient(circle at 85% 40%,#4a2350,transparent 40%),#1c2733}</style>"""
+# Only the name differs from row to row, and the row under the mouse changes its colour.
+SIMILAR = "<style>.r{height:73px;padding:22px 10px;border-bottom:1px solid #ccc} .r:hover{background:#dde} .r b{display:inline-block;width:260px} .r i{margin-right:110px}</style>" + "".join(
+    f"<div class=r><b>{''.join(rnd.choice('abcdefghiklmnoprstu') for _ in range(9))}.com</b><i>Dec 13, 2027</i><i>On</i><i>Private</i><i>Connect</i></div>" for _ in range(60))
 PAGES = {
     "long": lines(110),
     "sticky_menu": "<header>STICKY MENU</header>" + lines(110),
@@ -24,6 +27,7 @@ PAGES = {
     "photos": PHOTOS,
     "bottom_scrollbar": MENU + lines(110),
     "fixed_background": FIXED + lines(110),
+    "similar_rows": SIMILAR,
 }
 CSS = """<style>body{font:16px Segoe UI;margin:0 0 0 220px} p{margin:14px 0}
 header{position:sticky;top:0;height:60px;background:#124;color:#fff}

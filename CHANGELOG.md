@@ -2,6 +2,10 @@
 
 Every update raises the version by 0.01 (0.01, 0.02, 0.03 ...). The newest version is at the top.
 
+## 0.05 - 2026-12-29
+
+- Fixed repeated or missing rows in lists where the rows look nearly the same
+
 ## 0.04 - 2026-12-29
 
 - Scrolling screenshots now work on pages where the background stays in place behind the content
