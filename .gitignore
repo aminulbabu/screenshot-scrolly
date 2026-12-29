@@ -1,3 +1,4 @@
 .env
 *.log
 PUBLISH-PROMPT.txt
+test-results/
