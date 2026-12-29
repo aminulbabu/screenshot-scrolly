@@ -6,6 +6,8 @@
 full page scrolling screenshot (long screenshot), point at things with a clear red arrow, and paste it anywhere.
 It is one small portable `.exe` with no installation.
 
+[![Download for Windows](https://img.shields.io/badge/Download-for%20Windows-d92d20?style=for-the-badge)](https://github.com/aminulbabu/screenshot-scrolly/releases/latest/download/ScreenshotScrolly.exe)
+
 ## Features
 
 - **Scrolling screenshot:** scrolls a web page or window by itself and joins everything into one long picture
@@ -17,7 +19,7 @@ It is one small portable `.exe` with no installation.
 
 ## Use
 
-1. Download `ScreenshotScrolly.exe` from the **Releases** page and double-click it. A red arrow icon appears near the clock.
+1. Download `ScreenshotScrolly.exe` from the [Releases](https://github.com/aminulbabu/screenshot-scrolly/releases/latest) page and double-click it. A red arrow icon appears near the clock.
 2. Take a picture:
 
 | Action | How |
